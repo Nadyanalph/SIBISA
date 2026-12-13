@@ -70,4 +70,35 @@
     nbproject/build-impl.xml file. 
 
     -->
+    
+    
+    <!-- Classpath untuk menjalankan pengujian JUnit 5 -->
+    <path id="sibisa.junit.classpath">
+        <pathelement location="${basedir}/build/classes"/>
+        <pathelement location="${basedir}/build/test/classes"/>
+        <pathelement location="${basedir}/libs/mysql-connector-j-26.10.0.jar"/>
+        <pathelement location="${basedir}/libs/junit-platform-console-standalone-1.10.3.jar"/>
+    </path>
+
+    <!-- Menjalankan seluruh unit test menggunakan JUnit 5 -->
+    <target name="test" depends="compile-test"
+            description="Jalankan seluruh unit test dengan JUnit 5">
+
+        <pathconvert property="sibisa.junit.classpath.string"
+                     refid="sibisa.junit.classpath"
+                     pathsep="${path.separator}"/>
+
+        <java jar="${basedir}/libs/junit-platform-console-standalone-1.10.3.jar"
+              fork="true" failonerror="true">
+
+            <arg value="execute"/>
+            <arg value="--class-path"/>
+            <arg value="${sibisa.junit.classpath.string}"/>
+            <arg value="--scan-class-path"/>
+            <arg value="--disable-banner"/>
+
+        </java>
+    </target>
+
+    
 </project>
