@@ -65,6 +65,16 @@ public class HalamanPengiriman extends HalamanCrud<Pengiriman> {
 
     private void isiBeratBawaan(JComboBox<PesananMitra> pilih, JTextField berat) {
         PesananMitra p = (PesananMitra) pilih.getSelectedItem();
-        berat.setText(p == null ? "" : String.valueOf(p.getJumlahKg()));
+
+        if (p == null) {
+            berat.setText("");
+            return;
+        }
+
+        try {
+            berat.setText(String.valueOf(kontrol.sisaPesanan(p)));
+        } catch (Exception e) {
+            Notifikasi.gagal(e.getMessage());
+        }
     }
 }
