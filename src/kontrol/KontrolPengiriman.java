@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.util.List;
 import layanan.PemeriksaStok;
 import layanan.ValidatorInput;
+import layanan.PemeriksaPengiriman;
 import model.Pengiriman;
 import model.PesananMitra;
 import model.StatusProses;
@@ -40,7 +41,8 @@ public class KontrolPengiriman {
         List<PesananMitra> hasil = new java.util.ArrayList<>();
 
         for (PesananMitra p : pesananDao.semua()) {
-            if (p.getStatus() == StatusProses.DISETUJUI
+            if ((p.getStatus() == StatusProses.DISETUJUI
+                    || p.getStatus() == StatusProses.DIKIRIM)
                     && sisaPesanan(p) > 0.000001) {
                 hasil.add(p);
             }
@@ -70,9 +72,10 @@ public class KontrolPengiriman {
         PesananMitra terkini = pesananDao.cariId(dipilih.getId()).orElseThrow(
                 () -> new DataTidakValidException("Pesanan", "Data pesanan sudah tidak ada."));
 
-        if (terkini.getStatus() != StatusProses.DISETUJUI) {
+        if (terkini.getStatus() != StatusProses.DISETUJUI
+                && terkini.getStatus() != StatusProses.DIKIRIM) {
             throw new DataTidakValidException("Pesanan",
-                    "Hanya pesanan berstatus Disetujui yang dapat dikirim.");
+                    "Hanya pesanan berstatus Disetujui atau Dikirim yang dapat dikirim.");
         }
 
         double sisa = sisaPesanan(terkini);
@@ -101,9 +104,9 @@ public class KontrolPengiriman {
             stokDao.ubahJumlah(jenisId, -berat);
             dao.simpan(k);
 
-            double totalBaru = totalTerkirim(terkini.getId());
-
-            if (totalBaru >= terkini.getJumlahKg() - 0.000001) {
+            // Mengubah status pesanan menjadi Dikirim
+            // setelah pengiriman pertama berhasil dibuat.
+            if (terkini.getStatus() == StatusProses.DISETUJUI) {
                 terkini.setStatus(StatusProses.DIKIRIM);
                 pesananDao.perbarui(terkini);
             }
@@ -128,17 +131,9 @@ public class KontrolPengiriman {
 
             List<Pengiriman> semuaKirim = dao.semua();
 
-            boolean semuaDiterima = true;
+            if (PemeriksaPengiriman.pesananSelesai(
+                    terkini.getPesanan(), semuaKirim)) {
 
-            for (Pengiriman item : semuaKirim) {
-                if (item.getPesanan().getId() == terkini.getPesanan().getId()
-                        && item.getStatus() != StatusProses.DITERIMA) {
-                    semuaDiterima = false;
-                    break;
-                }
-            }
-
-            if (semuaDiterima) {
                 terkini.getPesanan().setStatus(StatusProses.DITERIMA);
                 pesananDao.perbarui(terkini.getPesanan());
             }
@@ -163,14 +158,18 @@ public class KontrolPengiriman {
             // Menghapus catatan pengiriman.
             dao.hapus(terkini.getId());
 
-            // Memeriksa kembali total pengiriman yang masih tercatat.
-            double total = totalTerkirim(terkini.getPesanan().getId());
+            // Memeriksa pengiriman yang masih tercatat.
+            List<Pengiriman> sisaKirim = dao.semua();
 
-            // Jika masih ada sisa pesanan, status kembali Disetujui.
-            if (total < terkini.getPesanan().getJumlahKg() - 0.000001) {
-                terkini.getPesanan().setStatus(StatusProses.DISETUJUI);
-            } else {
+            boolean masihAdaPengiriman = sisaKirim.stream()
+                    .anyMatch(item -> item.getPesanan().getId()
+                            == terkini.getPesanan().getId());
+
+            // Menentukan status pesanan.
+            if (masihAdaPengiriman) {
                 terkini.getPesanan().setStatus(StatusProses.DIKIRIM);
+            } else {
+                terkini.getPesanan().setStatus(StatusProses.DISETUJUI);
             }
 
             pesananDao.perbarui(terkini.getPesanan());
